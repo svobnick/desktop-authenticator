@@ -1,0 +1,87 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+struct SettingsView: View {
+    @ObservedObject var preferences: Preferences
+    /// Registers a shortcut and says whether the system let us have it.
+    let apply: (Shortcut) -> Bool
+
+    @State private var recording = false
+    @State private var monitor: Any?
+    @State private var shortcutTaken = false
+    @State private var launchesAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var loginError: String?
+
+    var body: some View {
+        Form {
+            LabeledContent("Open with") {
+                HStack {
+                    Button(recording ? "Press keys…" : preferences.shortcut.display) { toggleRecording() }
+                        .frame(minWidth: 110)
+                    if preferences.shortcut != .standard && !recording {
+                        Button("Reset") { set(.standard) }
+                    }
+                }
+            }
+            if shortcutTaken {
+                Text("Another app already uses this shortcut. Pick a different one.")
+                    .font(.callout).foregroundStyle(.red)
+            }
+
+            Toggle("Launch at login", isOn: $launchesAtLogin)
+                .onChange(of: launchesAtLogin) { setLaunchAtLogin(launchesAtLogin) }
+            if let loginError {
+                Text(loginError).font(.callout).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Toggle("Clear a copied code from the clipboard after 30 seconds", isOn: $preferences.clearsClipboard)
+        }
+        .formStyle(.grouped)
+        .frame(width: 440)
+        .onDisappear(perform: stopRecording)
+    }
+
+    private func toggleRecording() {
+        if recording { stopRecording(); return }
+        recording = true
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            if event.keyCode == 53 && event.modifierFlags.intersection(.deviceIndependentFlagsMask).isEmpty {
+                stopRecording()          // Escape alone cancels
+                return nil
+            }
+            guard let shortcut = Shortcut(event: event) else { return nil }  // needs ⌘, ⌥ or ⌃
+            set(shortcut)
+            stopRecording()
+            return nil
+        }
+    }
+
+    private func stopRecording() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+        recording = false
+    }
+
+    private func set(_ shortcut: Shortcut) {
+        let previous = preferences.shortcut
+        if apply(shortcut) {
+            preferences.shortcut = shortcut
+            shortcutTaken = false
+        } else {
+            _ = apply(previous)
+            shortcutTaken = true
+        }
+    }
+
+    private func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+            loginError = nil
+        } catch {
+            loginError = "\(error.localizedDescription) Launch at login works for the copy in an Applications folder."
+            launchesAtLogin = SMAppService.mainApp.status == .enabled
+        }
+    }
+}

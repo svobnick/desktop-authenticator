@@ -192,7 +192,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
-    private func showSettings() {}
+    private func showSettings() {
+        showWindow(id: "settings", title: "Desktop Authenticator Settings") { [unowned self] _ in
+            SettingsView(preferences: preferences) { [unowned self] shortcut in hotKey.register(shortcut) }
+        }
+    }
 
     private func showWindow<Content: View>(id: String, title: String, content: (@escaping () -> Void) -> Content) {
         closePopover(returnFocus: false)
