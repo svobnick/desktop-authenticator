@@ -69,6 +69,7 @@ struct PopoverView: View {
                                 account: account,
                                 now: context.date,
                                 selected: index == model.selection,
+                                copied: account.id == model.copiedID,
                                 number: index < 9 ? index + 1 : nil
                             )
                             .id(account.id)
@@ -120,6 +121,7 @@ private struct AccountRow: View {
     let account: Account
     let now: Date
     let selected: Bool
+    let copied: Bool
     let number: Int?
 
     var body: some View {
@@ -138,9 +140,17 @@ private struct AccountRow: View {
                 }
             }
             Spacer(minLength: 8)
-            Text(grouped(account.code(at: now)))
-                .font(.system(size: 20, weight: .medium, design: .monospaced))
-                .foregroundStyle(urgent ? Color.red : Color.primary)
+            ZStack(alignment: .trailing) {
+                Text(grouped(account.code(at: now)))
+                    .font(.system(size: 20, weight: .medium, design: .monospaced))
+                    .foregroundStyle(urgent ? Color.red : Color.primary)
+                    .opacity(copied ? 0 : 1)
+                Label("Copied", systemImage: "checkmark.circle.fill")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Color.green)
+                    .opacity(copied ? 1 : 0)
+                    .scaleEffect(copied ? 1 : 0.6)
+            }
             ZStack {
                 Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 2.5)
                 Circle()
@@ -158,8 +168,9 @@ private struct AccountRow: View {
         .frame(height: PopoverView.rowHeight)
         .background(
             RoundedRectangle(cornerRadius: 7)
-                .fill(selected ? Color.accentColor.opacity(0.18) : Color.clear)
+                .fill(copied ? Color.green.opacity(0.22) : selected ? Color.accentColor.opacity(0.18) : Color.clear)
         )
+        .animation(.spring(response: 0.25, dampingFraction: 0.6), value: copied)
     }
 
     /// "123456" → "123 456", "12345678" → "1234 5678".

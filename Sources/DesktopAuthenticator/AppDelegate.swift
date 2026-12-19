@@ -17,11 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
-            // Filled and heavier, to sit as large as the neighbours' glyphs.
-            let image = NSImage(systemSymbolName: "lock.shield.fill", accessibilityDescription: "Desktop Authenticator")?
-                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
-            image?.isTemplate = true
-            button.image = image
+            button.image = Self.statusImage("lock.shield.fill")
             button.target = self
             button.action = #selector(statusItemClicked)
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -82,6 +78,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         statusItem.menu = nil
     }
 
+    /// Filled and heavier, to sit as large as the neighbours' glyphs.
+    private static func statusImage(_ symbol: String) -> NSImage? {
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Desktop Authenticator")?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
+        image?.isTemplate = true
+        return image
+    }
+
+    private var iconResetWork: DispatchWorkItem?
+
+    /// A checkmark in place of the shield for a second and a half after a copy.
+    private func flashStatusIcon() {
+        statusItem.button?.image = Self.statusImage("checkmark.shield.fill")
+        iconResetWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            self?.statusItem.button?.image = Self.statusImage("lock.shield.fill")
+        }
+        iconResetWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+    }
+
     @objc private func addAccountMenu() { showAddAccount() }
     @objc private func settingsMenu() { showSettings() }
 
@@ -140,9 +157,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     // MARK: Accounts
 
+    /// Copies, lets the row say "Copied" for a moment so the copy is seen, then closes and hands
+    /// the focus back; the menu bar shield keeps a checkmark a little longer.
     private func copy(_ account: Account) {
+        guard model.copiedID == nil else { return }
         Clipboard.copy(account.code(at: Date()), clearAfter: preferences.clipboardLifetime)
-        closePopover(returnFocus: true)
+        model.copiedID = account.id
+        flashStatusIcon()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
+            guard let self, model.copiedID == account.id else { return }
+            closePopover(returnFocus: true)
+            model.copiedID = nil
+        }
     }
 
     private func rename(_ account: Account) {

@@ -8,12 +8,15 @@ final class PopoverModel: ObservableObject {
         didSet { if query != oldValue { selection = 0 } }
     }
     @Published var selection = 0
+    /// The row whose code was just copied: it shows "Copied" for a moment before the popover closes.
+    @Published var copiedID: UUID?
     /// Bumped on every opening, so the view puts the cursor back into the search field.
     @Published private(set) var openings = 0
 
     func reset() {
         query = ""
         selection = 0
+        copiedID = nil
         openings += 1
     }
 
