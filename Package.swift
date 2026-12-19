@@ -6,6 +6,10 @@ let package = Package(
     platforms: [.macOS(.v14)],
     targets: [
         .target(name: "AuthenticatorCore"),
+        .executableTarget(
+            name: "DesktopAuthenticator",
+            dependencies: ["AuthenticatorCore"]
+        ),
         .testTarget(
             name: "AuthenticatorCoreTests",
             dependencies: ["AuthenticatorCore"]

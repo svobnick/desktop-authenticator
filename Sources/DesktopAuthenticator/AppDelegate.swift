@@ -1,0 +1,211 @@
+import AppKit
+import AuthenticatorCore
+import SwiftUI
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+    /// `--args --demo` shows made-up accounts and keeps the Keychain out of it.
+    private let store = AccountStore(demo: CommandLine.arguments.contains("--demo"))
+    private let preferences = Preferences()
+    private let model = PopoverModel()
+    private let popover = NSPopover()
+    private var statusItem: NSStatusItem!
+    private var hotKey: HotKey!
+    private var keyMonitor: Any?
+    private var windows: [String: NSWindow] = [:]
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = statusItem.button {
+            let image = NSImage(systemSymbolName: "lock.shield", accessibilityDescription: "Desktop Authenticator")
+            image?.isTemplate = true
+            button.image = image
+            button.target = self
+            button.action = #selector(statusItemClicked)
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+
+        let actions = PopoverActions(
+            copy: { [unowned self] in copy($0) },
+            rename: { [unowned self] in rename($0) },
+            delete: { [unowned self] in delete($0) },
+            add: { [unowned self] in showAddAccount() },
+            settings: { [unowned self] in showSettings() },
+            quit: { NSApp.terminate(nil) }
+        )
+        let host = NSHostingController(rootView: PopoverView(store: store, model: model, actions: actions))
+        host.sizingOptions = .preferredContentSize
+        popover.contentViewController = host
+        popover.behavior = .transient
+        popover.animates = false
+        popover.delegate = self
+
+        hotKey = HotKey { [unowned self] in togglePopover() }
+        registerShortcut()
+
+        // `open -a … --args --show` opens the popover at launch, for checking it without the shortcut.
+        if CommandLine.arguments.contains("--show") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.togglePopover() }
+        }
+    }
+
+    func registerShortcut() {
+        if !hotKey.register(preferences.shortcut) {
+            NSLog("Desktop Authenticator: \(preferences.shortcut.display) is taken by another app")
+        }
+    }
+
+    // MARK: Status item
+
+    @objc private func statusItemClicked() {
+        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
+            showMenu()
+        } else {
+            togglePopover()
+        }
+    }
+
+    private func showMenu() {
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Add Account…", action: #selector(addAccountMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Settings…", action: #selector(settingsMenu), keyEquivalent: ",").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit Desktop Authenticator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        statusItem.menu = menu
+        statusItem.button?.performClick(nil)
+        statusItem.menu = nil
+    }
+
+    @objc private func addAccountMenu() { showAddAccount() }
+    @objc private func settingsMenu() { showSettings() }
+
+    // MARK: Popover
+
+    func togglePopover() {
+        if popover.isShown {
+            closePopover(returnFocus: true)
+            return
+        }
+        guard let button = statusItem.button else { return }
+        model.reset()
+        NSApp.activate(ignoringOtherApps: true)
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        popover.contentViewController?.view.window?.makeKey()
+        startKeyMonitor()
+    }
+
+    /// Closes the popover; with `returnFocus` the app you came from gets the keyboard back,
+    /// so ⌘V lands where the code is wanted.
+    private func closePopover(returnFocus: Bool) {
+        popover.performClose(nil)
+        if returnFocus && !windows.values.contains(where: \.isVisible) {
+            NSApp.hide(nil)
+        }
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        keyMonitor = nil
+    }
+
+    /// Arrows move the highlight, Return copies it, ⌘1…⌘9 copy a row, Escape closes.
+    private func startKeyMonitor() {
+        guard keyMonitor == nil else { return }
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [unowned self] event in
+            guard popover.isShown, event.window == popover.contentViewController?.view.window else { return event }
+            let matches = model.matches(in: store.accounts)
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            switch Int(event.keyCode) {
+            case 125: model.move(1, count: matches.count); return nil      // ↓
+            case 126: model.move(-1, count: matches.count); return nil     // ↑
+            case 36, 76:                                                     // Return, Enter
+                if matches.indices.contains(model.selection) { copy(matches[model.selection]) }
+                return nil
+            case 53: closePopover(returnFocus: true); return nil            // Escape
+            default:
+                if flags == .command, let digit = Int(event.charactersIgnoringModifiers ?? ""), (1...9).contains(digit) {
+                    if matches.indices.contains(digit - 1) { copy(matches[digit - 1]) }
+                    return nil
+                }
+                return event
+            }
+        }
+    }
+
+    // MARK: Accounts
+
+    private func copy(_ account: Account) {
+        Clipboard.copy(account.code(at: Date()), clearAfter: preferences.clipboardLifetime)
+        closePopover(returnFocus: true)
+    }
+
+    private func rename(_ account: Account) {
+        closePopover(returnFocus: false)
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = "Rename Account"
+        let issuerField = NSTextField(string: account.issuer)
+        issuerField.placeholderString = "Service"
+        let nameField = NSTextField(string: account.name)
+        nameField.placeholderString = "Account"
+        let stack = NSStackView(views: [issuerField, nameField])
+        stack.orientation = .vertical
+        stack.frame = NSRect(x: 0, y: 0, width: 260, height: 52)
+        issuerField.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        nameField.widthAnchor.constraint(equalToConstant: 260).isActive = true
+        alert.accessoryView = stack
+        alert.addButton(withTitle: "Save")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = issuerField
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        perform { try store.rename(account, issuer: issuerField.stringValue, name: nameField.stringValue) }
+    }
+
+    private func delete(_ account: Account) {
+        closePopover(returnFocus: false)
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Delete \(account.title)\(account.subtitle.isEmpty ? "" : " (\(account.subtitle))")?"
+        alert.informativeText = "Its codes will no longer be shown here. Make sure you can still sign in another way."
+        alert.addButton(withTitle: "Delete").hasDestructiveAction = true
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        perform { try store.delete(account) }
+    }
+
+    private func perform(_ change: () throws -> Void) {
+        do { try change() } catch { NSAlert(error: error).runModal() }
+    }
+
+    // MARK: Windows
+
+    private func showAddAccount() {
+        showWindow(id: "add", title: "Add Account") { [unowned self] close in
+            AddAccountView(store: store, close: close)
+        }
+    }
+
+    private func showSettings() {}
+
+    private func showWindow<Content: View>(id: String, title: String, content: (@escaping () -> Void) -> Content) {
+        closePopover(returnFocus: false)
+        if let window = windows[id] {
+            window.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let window = NSWindow(contentRect: .zero, styleMask: [.titled, .closable], backing: .buffered, defer: false)
+        let close: () -> Void = { [weak window] in window?.close() }
+        window.contentViewController = NSHostingController(rootView: content(close))
+        window.title = title
+        window.isReleasedWhenClosed = false
+        window.center()
+        windows[id] = window
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) {
+            [unowned self] _ in MainActor.assumeIsolated { windows[id] = nil }
+        }
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
