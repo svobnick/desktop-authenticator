@@ -46,8 +46,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         registerShortcut()
 
         // `open -a … --args --show` opens the popover at launch, for checking it without the shortcut.
+        // `--add` opens the add-account window the same way.
         if CommandLine.arguments.contains("--show") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.togglePopover() }
+        }
+        if CommandLine.arguments.contains("--add") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.showAddAccount() }
         }
     }
 
