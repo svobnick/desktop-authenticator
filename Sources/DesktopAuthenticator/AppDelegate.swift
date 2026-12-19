@@ -17,7 +17,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = statusItem.button {
-            let image = NSImage(systemSymbolName: "lock.shield", accessibilityDescription: "Desktop Authenticator")
+            // Filled and heavier, to sit as large as the neighbours' glyphs.
+            let image = NSImage(systemSymbolName: "lock.shield.fill", accessibilityDescription: "Desktop Authenticator")?
+                .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 17, weight: .semibold))
             image?.isTemplate = true
             button.image = image
             button.target = self
