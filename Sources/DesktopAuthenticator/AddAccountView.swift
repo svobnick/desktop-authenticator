@@ -1,7 +1,9 @@
 import AuthenticatorCore
 import SwiftUI
+import UniformTypeIdentifiers
 
-/// Adds accounts from a pasted link or a setup key typed by hand.
+/// Adds accounts from a pasted link, a setup key typed by hand, or a QR code read from the
+/// camera, the clipboard or an image file.
 struct AddAccountView: View {
     @ObservedObject var store: AccountStore
     let close: () -> Void
@@ -10,6 +12,8 @@ struct AddAccountView: View {
     @State private var issuer = ""
     @State private var name = ""
     @State private var status: Status?
+    @StateObject private var camera = CameraScanner()
+    @State private var showsCamera = false
 
     enum Status {
         case done(String)
@@ -25,6 +29,7 @@ struct AddAccountView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Paste an otpauth:// link, a Google Authenticator export link, or a setup key.")
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 TextField("otpauth://… or JBSW Y3DP EHPK 3PXP", text: $text)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
@@ -60,7 +65,93 @@ struct AddAccountView: View {
     }
 
     @ViewBuilder private var extraSources: some View {
-        EmptyView()
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Or read a QR code").foregroundStyle(.secondary)
+            HStack {
+                Button { toggleCamera() } label: {
+                    Label(showsCamera ? "Stop Camera" : "Scan with Camera", systemImage: "camera")
+                }
+                Button { readQR(QRReader.stringsFromClipboard(), from: "the clipboard") } label: {
+                    Label("From Clipboard", systemImage: "doc.on.clipboard")
+                }
+                Button(action: openImage) { Label("Open Image…", systemImage: "photo") }
+            }
+            if showsCamera { cameraView }
+            Text("""
+                To move accounts from Google Authenticator: on the phone open ⋮ → Transfer accounts → \
+                Export accounts, then hold the QR code up to the camera. A long list is split into \
+                several codes: show them one after another.
+                """)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .onDisappear { camera.stop() }
+    }
+
+    @ViewBuilder private var cameraView: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10).fill(Color.black)
+            switch camera.state {
+            case .denied:
+                Text("Camera access is off. Turn it on in System Settings → Privacy & Security → Camera.")
+                    .foregroundStyle(.white).multilineTextAlignment(.center).padding()
+            case .noCamera:
+                Text("No camera found.").foregroundStyle(.white)
+            default:
+                CameraPreview(session: camera.session)
+                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                RoundedRectangle(cornerRadius: 12)
+                    .strokeBorder(Color.white.opacity(0.7), style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
+                    .frame(width: 180, height: 180)
+            }
+        }
+        .frame(height: 270)
+    }
+
+    private func toggleCamera() {
+        if showsCamera {
+            camera.stop()
+            showsCamera = false
+        } else {
+            camera.onCode = { readQR([$0], from: "the camera") }
+            camera.start()
+            showsCamera = true
+        }
+    }
+
+    private func openImage() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK else { return }
+        let found = panel.urls.compactMap(NSImage.init(contentsOf:)).flatMap(QRReader.strings(in:))
+        readQR(found, from: panel.urls.count == 1 ? "the image" : "the images")
+    }
+
+    private func readQR(_ texts: [String], from source: String) {
+        guard !texts.isEmpty else {
+            status = .failed("No QR code found in \(source).")
+            return
+        }
+        var merged = ImportResult(accounts: [])
+        var lastError: Error?
+        for text in texts {
+            do {
+                let result = try LinkImporter.read(text)
+                merged.accounts += result.accounts
+                merged.skipped += result.skipped
+                merged.batchIndex = result.batchIndex
+                merged.batchSize = result.batchSize
+            } catch {
+                lastError = error
+            }
+        }
+        if merged.accounts.isEmpty && merged.skipped == 0 {
+            status = .failed(lastError?.localizedDescription ?? "The QR code holds no account.")
+            return
+        }
+        do { try add(merged) } catch { status = .failed(error.localizedDescription) }
     }
 
     private func addFromText() {
