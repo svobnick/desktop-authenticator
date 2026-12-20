@@ -58,6 +58,17 @@ struct AddAccountView: View {
                 }
             }
 
+            Divider()
+
+            section("From a backup") {
+                HStack(spacing: 8) {
+                    Button("Restore Backup…", action: restoreBackup)
+                    Text("A .\(Backup.fileExtension) file and its password")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                }
+            }
+
             HStack(spacing: 8) {
                 if let status {
                     switch status {
@@ -124,6 +135,33 @@ struct AddAccountView: View {
         guard panel.runModal() == .OK else { return }
         let found = panel.urls.compactMap(NSImage.init(contentsOf:)).flatMap(QRReader.strings(in:))
         readQR(found, from: panel.urls.count == 1 ? "the image" : "the images")
+    }
+
+    private func restoreBackup() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: Backup.fileExtension) ?? .data]
+        panel.directoryURL = BackupController.suggestedFolder().url
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let data = try? Data(contentsOf: url) else {
+            status = .failed("The file could not be read")
+            return
+        }
+
+        let alert = NSAlert()
+        alert.messageText = "Password for \(url.lastPathComponent)"
+        alert.informativeText = "The password set when backup was turned on"
+        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        alert.accessoryView = field
+        alert.addButton(withTitle: "Restore")
+        alert.addButton(withTitle: "Cancel")
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+
+        do {
+            try add(ImportResult(accounts: try Backup.open(data, password: field.stringValue)))
+        } catch {
+            status = .failed(error.localizedDescription)
+        }
     }
 
     private func readQR(_ texts: [String], from source: String) {
