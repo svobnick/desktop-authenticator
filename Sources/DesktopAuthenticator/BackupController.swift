@@ -85,23 +85,13 @@ final class BackupController: ObservableObject {
         }
     }
 
-    /// The Google Drive folder of Drive for desktop when there is one, else Documents.
-    static func suggestedFolder() -> (url: URL, isGoogleDrive: Bool) {
-        let files = FileManager.default
-        let home = files.homeDirectoryForCurrentUser
-        let cloud = home.appendingPathComponent("Library/CloudStorage", isDirectory: true)
-        let drives = ((try? files.contentsOfDirectory(at: cloud, includingPropertiesForKeys: nil)) ?? [])
-            .filter { $0.lastPathComponent.hasPrefix("GoogleDrive-") }
-            .sorted { $0.path < $1.path }
-        if let drive = drives.first {
-            let inside = ((try? files.contentsOfDirectory(at: drive, includingPropertiesForKeys: nil)) ?? [])
-                .filter { !$0.lastPathComponent.hasPrefix(".") }
-            // "My Drive" is localized ("Мой диск", "Meine Ablage" …); shared drives sit beside it.
-            let myDrive = inside.first { ["My Drive", "Мой диск"].contains($0.lastPathComponent) }
-                ?? inside.first { !$0.lastPathComponent.localizedCaseInsensitiveContains("shared") }
-            return ((myDrive ?? drive).appendingPathComponent("Desktop Authenticator", isDirectory: true), true)
-        }
-        return (home.appendingPathComponent("Documents/Desktop Authenticator", isDirectory: true), false)
+    /// Where Google Drive, Dropbox and other sync clients keep their folders, for a folder picker
+    /// to start in. Nothing inside it is read: looking into a cloud folder makes macOS ask for
+    /// access, and that should only happen when the person picks a folder.
+    static var cloudStorageFolder: URL? {
+        let url = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/CloudStorage", isDirectory: true)
+        return FileManager.default.fileExists(atPath: url.path) ? url : nil
     }
 
     /// `~/Library/CloudStorage/GoogleDrive-…/My Drive/Desktop Authenticator` → `Google Drive › My Drive › Desktop Authenticator`.

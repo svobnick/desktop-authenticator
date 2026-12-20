@@ -140,7 +140,7 @@ struct AddAccountView: View {
     private func restoreBackup() {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [UTType(filenameExtension: Backup.fileExtension) ?? .data]
-        panel.directoryURL = BackupController.suggestedFolder().url
+        panel.directoryURL = BackupController.cloudStorageFolder
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let data = try? Data(contentsOf: url) else {
             status = .failed("The file could not be read")
