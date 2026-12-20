@@ -46,8 +46,8 @@ Only TOTP accounts are supported; HOTP accounts in an export are skipped and cou
 ## Where the secrets are
 
 In the login Keychain, as one item named "Desktop Authenticator accounts". Nothing goes over the
-network. The app is signed ad hoc, so after every rebuild the Keychain asks once whether the new
-build may read the item: answer **Always Allow**.
+network. The first time, the Keychain asks whether the app may read the item: answer **Always
+Allow**. Builds signed with the same Apple Development certificate are not asked again.
 
 ## Develop
 
