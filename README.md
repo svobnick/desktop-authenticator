@@ -4,7 +4,9 @@ Two-factor codes in the Mac menu bar. Press **⌥⌘A**, type a few letters of t
 **Return**: the code is in the clipboard and the focus is back in the app you came from, ready for
 ⌘V. No window to find, no phone to unlock.
 
-<!-- demo: docs/demo.gif goes here once recorded -->
+![Press ⌥⌘A, type a few letters, Return, ⌘V](docs/demo.gif)
+
+[Watch the demo as video](docs/demo.mp4) · drawn from the app's own views with made-up accounts
 
 - **Fast.** A global shortcut opens the list with the cursor in search; Return or ⌘1…⌘9 copies a
   code and hands the focus back.
@@ -125,7 +127,8 @@ open "build/Desktop Authenticator.app" --args --demo --show   # made-up accounts
 ```
 
 `--demo` shows made-up accounts and never touches the Keychain, `--show` opens the list at launch
-and `--add` the add-account window. The code layout and working rules are in `CLAUDE.md`.
+and `--add` the add-account window. `scripts/record-demo.sh` renders the demo above again from the
+app's views (needs ffmpeg). The code layout and working rules are in `CLAUDE.md`.
 Pull requests are welcome.
 
 ## License

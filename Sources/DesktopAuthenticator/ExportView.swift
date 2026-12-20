@@ -14,8 +14,14 @@ struct ExportView: View {
         var id: Self { self }
     }
 
-    @State private var mode = Mode.batch
+    @State private var mode: Mode
     @State private var index = 0
+
+    init(accounts: [Account], mode: Mode = .batch, close: @escaping () -> Void) {
+        self.accounts = accounts
+        self.close = close
+        _mode = State(initialValue: mode)
+    }
 
     private var batch: GoogleMigration.Export { GoogleMigration.export(accounts) }
 
