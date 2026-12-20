@@ -22,4 +22,22 @@ public enum Base32 {
         }
         return out.isEmpty ? nil : out
     }
+
+    /// Upper case, without padding, as otpauth links carry it.
+    public static func encode(_ data: Data) -> String {
+        var out = ""
+        var buffer: UInt32 = 0
+        var bits = 0
+        for byte in data {
+            buffer = (buffer << 8) | UInt32(byte)
+            bits += 8
+            while bits >= 5 {
+                bits -= 5
+                out.append(alphabet[Int((buffer >> UInt32(bits)) & 31)])
+            }
+            buffer &= (1 << UInt32(bits)) - 1
+        }
+        if bits > 0 { out.append(alphabet[Int((buffer << UInt32(5 - bits)) & 31)]) }
+        return out
+    }
 }

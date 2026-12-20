@@ -32,4 +32,20 @@ public enum OTPAuthLink {
             period: period > 0 ? period : 30
         )
     }
+
+    /// The link for one account, the same a site's setup QR code holds, which any authenticator reads.
+    public static func link(for account: Account) -> String {
+        var components = URLComponents()
+        components.scheme = "otpauth"
+        components.host = "totp"
+        let label = account.issuer.isEmpty ? account.name : "\(account.issuer):\(account.name)"
+        components.path = "/" + label
+        var items = [URLQueryItem(name: "secret", value: Base32.encode(account.secret))]
+        if !account.issuer.isEmpty { items.append(URLQueryItem(name: "issuer", value: account.issuer)) }
+        if account.algorithm != .sha1 { items.append(URLQueryItem(name: "algorithm", value: account.algorithm.rawValue)) }
+        if account.digits != 6 { items.append(URLQueryItem(name: "digits", value: String(account.digits))) }
+        if account.period != 30 { items.append(URLQueryItem(name: "period", value: String(account.period))) }
+        components.queryItems = items
+        return components.string ?? ""
+    }
 }
