@@ -55,3 +55,26 @@ struct GoogleMigrationTests {
     }
     private func message(_ fields: [Data]) -> Data { fields.reduce(Data(), +) }
 }
+
+struct GoogleMigrationExportTests {
+    @Test func exportsWhatTheImportReadsBack() throws {
+        let accounts = (1...10).map {
+            Account(issuer: "Service \($0)", name: "user\($0)@example.com", secret: Data("secret-\($0)".utf8))
+        } + [Account(issuer: "", name: "vpn", secret: Data("vpn-key".utf8), algorithm: .sha512, digits: 8)]
+        let odd = Account(issuer: "Steam", name: "me", secret: Data("x".utf8), period: 60)
+
+        let export = GoogleMigration.export(accounts + [odd], perCode: 4)
+
+        #expect(export.links.count == 3)
+        #expect(export.leftOut == [odd])
+        let results = try export.links.map(LinkImporter.read)
+        #expect(results.map(\.batchIndex) == [0, 1, 2])
+        #expect(results.allSatisfy { $0.batchSize == 3 })
+        let back = results.flatMap(\.accounts)
+        #expect(back.map(\.issuer) == accounts.map(\.issuer))
+        #expect(back.map(\.name) == accounts.map(\.name))
+        #expect(back.map(\.secret) == accounts.map(\.secret))
+        #expect(back.last?.algorithm == .sha512)
+        #expect(back.last?.digits == 8)
+    }
+}
