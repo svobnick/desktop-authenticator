@@ -35,7 +35,7 @@ struct AddAccountView: View {
                 }
                 .controlSize(.large)
                 if showsCamera { cameraView }
-                Text("From Google Authenticator: ⋮ → Transfer accounts → Export accounts, then show each code to the camera")
+                Text("Moving from another authenticator: show its export QR codes to the camera, one after another. In Google Authenticator: ⋮ → Transfer accounts → Export accounts")
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -60,12 +60,13 @@ struct AddAccountView: View {
 
             Divider()
 
-            section("From a backup") {
+            section("From a file") {
                 HStack(spacing: 8) {
-                    Button("Restore Backup…", action: restoreBackup)
-                    Text("A .\(Backup.fileExtension) file and its password")
+                    Button("Open File…", action: openFile)
+                    Text("A backup of this app, or an export from 2FAS, Aegis, Ente Auth and other authenticators")
                         .font(.callout)
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -137,18 +138,26 @@ struct AddAccountView: View {
         readQR(found, from: panel.urls.count == 1 ? "the image" : "the images")
     }
 
-    private func restoreBackup() {
+    /// A backup of this app asks for its password; anything else is read as another app's export.
+    private func openFile() {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: Backup.fileExtension) ?? .data]
+        panel.allowedContentTypes = [.data, .text, .json]
         panel.directoryURL = BackupController.cloudStorageFolder
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let data = try? Data(contentsOf: url) else {
             status = .failed("The file could not be read")
             return
         }
+        if url.pathExtension.lowercased() == Backup.fileExtension {
+            restoreBackup(data, named: url.lastPathComponent)
+        } else {
+            do { try add(ExportFile.read(data)) } catch { status = .failed(error.localizedDescription) }
+        }
+    }
 
+    private func restoreBackup(_ data: Data, named fileName: String) {
         let alert = NSAlert()
-        alert.messageText = "Password for \(url.lastPathComponent)"
+        alert.messageText = "Password for \(fileName)"
         alert.informativeText = "The password set when backup was turned on"
         let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         alert.accessoryView = field
@@ -210,7 +219,7 @@ struct AddAccountView: View {
         var parts = [added == 1 ? "Added 1 account" : "Added \(added) accounts"]
         let duplicates = result.accounts.count - added
         if duplicates > 0 { parts.append("\(duplicates) already here") }
-        if result.skipped > 0 { parts.append("\(result.skipped) HOTP skipped") }
+        if result.skipped > 0 { parts.append("\(result.skipped) not supported, skipped") }
         if result.batchSize > 1 { parts.append("code \(result.batchIndex + 1) of \(result.batchSize)") }
         status = .done(parts.joined(separator: ", "))
     }
