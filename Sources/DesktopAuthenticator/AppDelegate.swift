@@ -14,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var statusItem: NSStatusItem!
     private var hotKey: HotKey!
     private var keyMonitor: Any?
+    private var outsideClickMonitor: Any?
     private var windows: [String: NSWindow] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -192,6 +193,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         startKeyMonitor()
+        // A transient popover only notices outside clicks while the app is active, and an
+        // accessory app is not always made active, so clicks in other apps close it here.
+        outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.closePopover(returnFocus: false) }
+        }
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        if popover.isShown { closePopover(returnFocus: false) }
     }
 
     /// Closes the popover; with `returnFocus` the app you came from gets the keyboard back,
@@ -206,6 +218,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         keyMonitor = nil
+        if let outsideClickMonitor { NSEvent.removeMonitor(outsideClickMonitor) }
+        outsideClickMonitor = nil
     }
 
     /// Arrows move the highlight, Return copies it, ⌘1…⌘9 copy a row, Escape closes;
