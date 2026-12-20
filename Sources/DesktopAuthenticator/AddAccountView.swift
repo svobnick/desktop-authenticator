@@ -23,70 +23,67 @@ struct AddAccountView: View {
     private var isLink: Bool { text.trimmingCharacters(in: .whitespaces).lowercased().hasPrefix("otpauth") }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Add Account").font(.title2.bold())
-
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Paste an otpauth:// link, a Google Authenticator export link, or a setup key.")
+        VStack(alignment: .leading, spacing: 16) {
+            section("From a QR code") {
+                HStack(spacing: 8) {
+                    Button { toggleCamera() } label: {
+                        Label(showsCamera ? "Stop Camera" : "Scan with Camera", systemImage: "camera")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    Button("From Clipboard") { readQR(QRReader.stringsFromClipboard(), from: "the clipboard") }
+                    Button("Open Image…", action: openImage)
+                }
+                .controlSize(.large)
+                if showsCamera { cameraView }
+                Text("From Google Authenticator: ⋮ → Transfer accounts → Export accounts, then show each code to the camera")
+                    .font(.callout)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Divider()
+
+            section("From a link or setup key") {
                 TextField("otpauth://… or JBSW Y3DP EHPK 3PXP", text: $text)
                     .textFieldStyle(.roundedBorder)
                     .font(.system(.body, design: .monospaced))
                     .onSubmit(addFromText)
                 if !isLink && !text.isEmpty {
-                    HStack {
-                        TextField("Service (e.g. GitHub)", text: $issuer)
-                        TextField("Account (e.g. me@mail.com)", text: $name)
+                    HStack(spacing: 8) {
+                        TextField("Service, e.g. GitHub", text: $issuer)
+                        TextField("Account, e.g. me@mail.com", text: $name)
                     }
                     .textFieldStyle(.roundedBorder)
+                    .onSubmit(addFromText)
                 }
             }
 
-            extraSources
-
-            if let status {
-                switch status {
-                case .done(let message): Label(message, systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                case .failed(let message): Label(message, systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+            HStack(spacing: 8) {
+                if let status {
+                    switch status {
+                    case .done(let message):
+                        Label(message, systemImage: "checkmark").foregroundStyle(.green)
+                    case .failed(let message):
+                        Label(message, systemImage: "exclamationmark.triangle").foregroundStyle(.red)
+                    }
                 }
-            }
-
-            HStack {
                 Spacer()
-                Button("Done", action: close).keyboardShortcut(.cancelAction)
                 Button("Add", action: addFromText)
-                    .keyboardShortcut(.defaultAction)
                     .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Done", action: close).keyboardShortcut(.cancelAction)
             }
+            .font(.callout)
         }
         .padding(20)
         .frame(width: 480)
+        .onDisappear { camera.stop() }
     }
 
-    @ViewBuilder private var extraSources: some View {
+    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Or read a QR code").foregroundStyle(.secondary)
-            HStack {
-                Button { toggleCamera() } label: {
-                    Label(showsCamera ? "Stop Camera" : "Scan with Camera", systemImage: "camera")
-                }
-                Button { readQR(QRReader.stringsFromClipboard(), from: "the clipboard") } label: {
-                    Label("From Clipboard", systemImage: "doc.on.clipboard")
-                }
-                Button(action: openImage) { Label("Open Image…", systemImage: "photo") }
-            }
-            if showsCamera { cameraView }
-            Text("""
-                To move accounts from Google Authenticator: on the phone open ⋮ → Transfer accounts → \
-                Export accounts, then hold the QR code up to the camera. A long list is split into \
-                several codes: show them one after another.
-                """)
-                .font(.callout)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            Text(title).font(.system(size: 13, weight: .medium))
+            content()
         }
-        .onDisappear { camera.stop() }
     }
 
     @ViewBuilder private var cameraView: some View {
@@ -97,7 +94,7 @@ struct AddAccountView: View {
                 Text("Camera access is off. Turn it on in System Settings → Privacy & Security → Camera.")
                     .foregroundStyle(.white).multilineTextAlignment(.center).padding()
             case .noCamera:
-                Text("No camera found.").foregroundStyle(.white)
+                Text("No camera found").foregroundStyle(.white)
             default:
                 CameraPreview(session: camera.session)
                     .clipShape(RoundedRectangle(cornerRadius: 10))
@@ -131,7 +128,7 @@ struct AddAccountView: View {
 
     private func readQR(_ texts: [String], from source: String) {
         guard !texts.isEmpty else {
-            status = .failed("No QR code found in \(source).")
+            status = .failed("No QR code in \(source)")
             return
         }
         var merged = ImportResult(accounts: [])
@@ -148,7 +145,7 @@ struct AddAccountView: View {
             }
         }
         if merged.accounts.isEmpty && merged.skipped == 0 {
-            status = .failed(lastError?.localizedDescription ?? "The QR code holds no account.")
+            status = .failed(lastError?.localizedDescription ?? "This QR code holds no account")
             return
         }
         do { try add(merged) } catch { status = .failed(error.localizedDescription) }
