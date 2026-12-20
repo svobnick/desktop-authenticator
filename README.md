@@ -128,7 +128,7 @@ open "build/Desktop Authenticator.app" --args --demo --show   # made-up accounts
 
 `--demo` shows made-up accounts and never touches the Keychain, `--show` opens the list at launch
 and `--add` the add-account window. `scripts/record-demo.sh` renders the demo above again from the
-app's views (needs ffmpeg). The code layout and working rules are in `CLAUDE.md`.
+app's views (needs ffmpeg).
 Pull requests are welcome.
 
 ## License
