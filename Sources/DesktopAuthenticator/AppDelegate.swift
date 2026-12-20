@@ -1,5 +1,6 @@
 import AppKit
 import AuthenticatorCore
+import ServiceManagement
 import SwiftUI
 
 @MainActor
@@ -40,6 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         hotKey = HotKey { [unowned self] in togglePopover() }
         registerShortcut()
+        launchAtLoginOnFirstRun()
 
         // `open -a … --args --show` opens the popover at launch, for checking it without the shortcut.
         // `--add` opens the add-account window the same way.
@@ -48,6 +50,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         if CommandLine.arguments.contains("--add") {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.showAddAccount() }
+        }
+    }
+
+    /// A menu bar tool is only useful when it is already running, so the first launch from an
+    /// Applications folder turns on launch at login, once. Settings can turn it off for good.
+    private func launchAtLoginOnFirstRun() {
+        let key = "launchAtLoginChosen"
+        let defaults = UserDefaults.standard
+        guard !defaults.bool(forKey: key), Bundle.main.bundlePath.contains("/Applications/") else { return }
+        defaults.set(true, forKey: key)
+        if SMAppService.mainApp.status != .enabled {
+            try? SMAppService.mainApp.register()
         }
     }
 
