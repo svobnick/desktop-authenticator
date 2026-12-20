@@ -79,7 +79,8 @@ struct PopoverView: View {
                                 now: context.date,
                                 selected: index == model.selection,
                                 copied: account.id == model.copiedID,
-                                number: index < 9 ? index + 1 : nil
+                                number: index < 9 ? index + 1 : nil,
+                                commandHeld: model.commandHeld
                             )
                             .id(account.id)
                             .contentShape(Rectangle())
@@ -156,6 +157,7 @@ private struct AccountRow: View {
     let selected: Bool
     let copied: Bool
     let number: Int?
+    let commandHeld: Bool
 
     var body: some View {
         HStack(spacing: 12) {
@@ -189,9 +191,14 @@ private struct AccountRow: View {
                     .rotationEffect(.degrees(-90))
                     .frame(width: 12, height: 12)
             }
+            // Return copies the highlighted row; holding ⌘ shows the number of every row.
             Group {
-                if selected && !copied, let number {
+                if copied {
+                    EmptyView()
+                } else if commandHeld, let number {
                     Keycaps(keys: ["⌘", "\(number)"])
+                } else if selected {
+                    Keycaps(keys: ["↩"])
                 }
             }
             .frame(width: 44, alignment: .trailing)

@@ -10,6 +10,8 @@ final class PopoverModel: ObservableObject {
     @Published var selection = 0
     /// The row whose code was just copied: it shows "Copied" for a moment before the popover closes.
     @Published var copiedID: UUID?
+    /// While ⌘ is held every one of the first nine rows shows its ⌘1…⌘9 keycap.
+    @Published var commandHeld = false
     /// Bumped on every opening, so the view puts the cursor back into the search field.
     @Published private(set) var openings = 0
 
@@ -17,6 +19,7 @@ final class PopoverModel: ObservableObject {
         query = ""
         selection = 0
         copiedID = nil
+        commandHeld = false
         openings += 1
     }
 

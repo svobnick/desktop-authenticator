@@ -131,11 +131,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         keyMonitor = nil
     }
 
-    /// Arrows move the highlight, Return copies it, ⌘1…⌘9 copy a row, Escape closes.
+    /// Arrows move the highlight, Return copies it, ⌘1…⌘9 copy a row, Escape closes;
+    /// holding ⌘ reveals the row numbers.
     private func startKeyMonitor() {
         guard keyMonitor == nil else { return }
-        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [unowned self] event in
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { [unowned self] event in
             guard popover.isShown, event.window == popover.contentViewController?.view.window else { return event }
+            if event.type == .flagsChanged {
+                model.commandHeld = event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command
+                return event
+            }
             let matches = model.matches(in: store.accounts)
             let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
             switch Int(event.keyCode) {
