@@ -1,5 +1,6 @@
 import AppKit
 import AuthenticatorCore
+import LocalAuthentication
 import ServiceManagement
 import SwiftUI
 
@@ -42,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         hotKey = HotKey { [unowned self] in togglePopover() }
         registerShortcut()
         launchAtLoginOnFirstRun()
+        observeLocking()
 
         // `open -a … --args --show` opens the popover at launch, for checking it without the shortcut.
         // `--add` opens the add-account window the same way.
@@ -63,6 +65,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if SMAppService.mainApp.status != .enabled {
             try? SMAppService.mainApp.register()
         }
+    }
+
+    // MARK: Touch ID
+
+    private var authenticating = false
+
+    /// Runs `action` once the accounts are in memory: right away when they are, after Touch ID
+    /// (or the login password) when the Mac has locked since, or after a plain Keychain read when
+    /// Touch ID is off in Settings.
+    private func withUnlocked(_ action: @escaping () -> Void) {
+        if store.isUnlocked {
+            action()
+            return
+        }
+        let context = LAContext()
+        guard preferences.requiresTouchID, context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else {
+            store.unlock()
+            action()
+            return
+        }
+        guard !authenticating else { return }
+        authenticating = true
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "show your two-factor codes") { success, _ in
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated {
+                    self.authenticating = false
+                    guard success else { return }
+                    self.store.unlock()
+                    action()
+                }
+            }
+        }
+    }
+
+    /// Locking the screen, sleeping or switching users drops the accounts from memory.
+    private func observeLocking() {
+        let lock: @Sendable (Notification) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated { self?.lockAccounts() }
+        }
+        DistributedNotificationCenter.default().addObserver(
+            forName: .init("com.apple.screenIsLocked"), object: nil, queue: .main, using: lock
+        )
+        let workspace = NSWorkspace.shared.notificationCenter
+        for name in [
+            NSWorkspace.willSleepNotification,
+            NSWorkspace.screensDidSleepNotification,
+            NSWorkspace.sessionDidResignActiveNotification,
+        ] {
+            workspace.addObserver(forName: name, object: nil, queue: .main, using: lock)
+        }
+    }
+
+    private func lockAccounts() {
+        guard preferences.requiresTouchID else { return }
+        if popover.isShown { closePopover(returnFocus: false) }
+        windows["add"]?.close()
+        store.lock()
     }
 
     func registerShortcut() {
@@ -123,7 +182,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             closePopover(returnFocus: true)
             return
         }
-        guard let button = statusItem.button else { return }
+        withUnlocked { [weak self] in self?.showPopover() }
+    }
+
+    private func showPopover() {
+        guard let button = statusItem.button, !popover.isShown else { return }
         model.reset()
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
@@ -232,8 +295,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     // MARK: Windows
 
     private func showAddAccount() {
-        showWindow(id: "add", title: "Add Account") { [unowned self] close in
-            AddAccountView(store: store, close: close)
+        withUnlocked { [unowned self] in
+            showWindow(id: "add", title: "Add Account") { [unowned self] close in
+                AddAccountView(store: self.store, close: close)
+            }
         }
     }
 

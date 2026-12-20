@@ -45,7 +45,11 @@ Only TOTP accounts are supported; HOTP accounts in an export are skipped and cou
 
 ## Where the secrets are
 
-In the login Keychain, as one item named "Desktop Authenticator accounts". Nothing goes over the
+The first ⌥⌘A after the Mac locks, sleeps or switches users asks for Touch ID (or the login
+password); until the next lock the list opens without asking. The codes are not kept in memory
+while the Mac is locked. Turn it off in Settings if the Mac never leaves your sight.
+
+They are in the login Keychain, as one item named "Desktop Authenticator accounts". Nothing goes over the
 network. The first time, the Keychain asks whether the app may read the item: answer **Always
 Allow**. Builds signed with the same Apple Development certificate are not asked again.
 

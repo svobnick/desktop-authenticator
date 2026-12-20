@@ -41,6 +41,8 @@ struct SettingsView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            Toggle("Ask for Touch ID after the Mac locks", isOn: $preferences.requiresTouchID)
+
             Toggle("Clear a copied code from the clipboard after 30 seconds", isOn: $preferences.clearsClipboard)
         }
         .formStyle(.grouped)

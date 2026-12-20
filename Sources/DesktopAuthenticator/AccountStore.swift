@@ -14,9 +14,26 @@ final class AccountStore: ObservableObject {
     /// With `demo`, made-up accounts that live in memory only: the Keychain is never touched.
     private let demo: Bool
 
+    /// Whether the accounts are read into memory. They are read on first use, not at launch, and
+    /// dropped again when the Mac locks, so Touch ID can stand in front of them.
+    @Published private(set) var isUnlocked = false
+
     init(demo: Bool = false) {
         self.demo = demo
-        load()
+        if demo { load() }
+    }
+
+    /// Reads the accounts from the Keychain, if they are not in memory yet.
+    func unlock() {
+        if !isUnlocked { load() }
+    }
+
+    /// Forgets the accounts until the next unlock.
+    func lock() {
+        guard !demo else { return }
+        accounts = []
+        canSave = false
+        isUnlocked = false
     }
 
     func load() {
@@ -30,6 +47,7 @@ final class AccountStore: ObservableObject {
                 Account(issuer: "", name: "vpn.example.com", secret: secret + Data([4])),
             ])
             canSave = true
+            isUnlocked = true
             return
         }
         do {
@@ -38,6 +56,7 @@ final class AccountStore: ObservableObject {
             }
             loadError = nil
             canSave = true
+            isUnlocked = true
         } catch {
             loadError = error.localizedDescription
             canSave = false
