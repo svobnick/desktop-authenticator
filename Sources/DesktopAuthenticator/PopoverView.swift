@@ -4,41 +4,20 @@ import SwiftUI
 struct PopoverView: View {
     @ObservedObject var store: AccountStore
     @ObservedObject var model: PopoverModel
+    @ObservedObject var preferences: Preferences
     let actions: PopoverActions
 
     @FocusState private var searchFocused: Bool
 
-    static let rowHeight: CGFloat = 54
+    static let rowHeight: CGFloat = 56
     private static let maxRows = 8
+    private static let listPadding: CGFloat = 8
 
     var body: some View {
         let matches = model.matches(in: store.accounts)
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Search", text: $model.query)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 15))
-                    .focused($searchFocused)
-                Button(action: actions.add) { Image(systemName: "plus") }
-                    .buttonStyle(.borderless)
-                    .help("Add account")
-                Menu {
-                    Button("Add Account…", action: actions.add)
-                    Button("Settings…", action: actions.settings)
-                    Divider()
-                    Button("Quit Desktop Authenticator", action: actions.quit)
-                } label: {
-                    Image(systemName: "ellipsis.circle")
-                }
-                .menuStyle(.borderlessButton)
-                .menuIndicator(.hidden)
-                .fixedSize()
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-
-            Divider()
+            header
+            CountdownLine(period: 30)
 
             if let error = store.loadError {
                 message(error, systemImage: "exclamationmark.triangle") {
@@ -47,6 +26,12 @@ struct PopoverView: View {
             } else if store.accounts.isEmpty {
                 message("No accounts yet", systemImage: "lock.shield") {
                     Button("Add Account…", action: actions.add)
+                    HStack(spacing: 8) {
+                        Text("Opens anywhere with").foregroundStyle(.tertiary)
+                        Keycaps(keys: preferences.shortcut.keys)
+                    }
+                    .font(.system(size: 11))
+                    .padding(.top, 4)
                 }
             } else if matches.isEmpty {
                 message("Nothing matches “\(model.query)”", systemImage: "magnifyingglass") { EmptyView() }
@@ -57,6 +42,30 @@ struct PopoverView: View {
         .frame(width: 340)
         .onAppear { searchFocused = true }
         .onChange(of: model.openings) { searchFocused = true }
+    }
+
+    private var header: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+            TextField("Search", text: $model.query)
+                .textFieldStyle(.plain)
+                .font(.system(size: 15))
+                .focused($searchFocused)
+            Button(action: actions.add) { Image(systemName: "plus") }
+                .buttonStyle(.borderless)
+                .help("Add account")
+            Menu {
+                Button("Settings…", action: actions.settings)
+                Divider()
+                Button("Quit Desktop Authenticator", action: actions.quit)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+        .padding(12)
     }
 
     private func list(_ matches: [Account]) -> some View {
@@ -83,9 +92,9 @@ struct PopoverView: View {
                             }
                         }
                     }
-                    .padding(6)
+                    .padding(Self.listPadding)
                 }
-                .frame(height: CGFloat(min(matches.count, Self.maxRows)) * Self.rowHeight + 12)
+                .frame(height: CGFloat(min(matches.count, Self.maxRows)) * Self.rowHeight + Self.listPadding * 2)
                 .onChange(of: model.selection) {
                     if matches.indices.contains(model.selection) {
                         proxy.scrollTo(matches[model.selection].id)
@@ -98,8 +107,8 @@ struct PopoverView: View {
     private func message<Extra: View>(
         _ text: String, systemImage: String, @ViewBuilder extra: () -> Extra
     ) -> some View {
-        VStack(spacing: 10) {
-            Image(systemName: systemImage).font(.system(size: 26)).foregroundStyle(.secondary)
+        VStack(spacing: 12) {
+            Image(systemName: systemImage).font(.system(size: 24)).foregroundStyle(.tertiary)
             Text(text).foregroundStyle(.secondary).multilineTextAlignment(.center)
             extra()
         }
@@ -117,6 +126,30 @@ struct PopoverActions {
     var quit: () -> Void
 }
 
+/// One shared countdown for every 30-second code, drawn as the line under the search field.
+/// It drains toward the next code and warms up in the last five seconds.
+private struct CountdownLine: View {
+    let period: Int
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { context in
+            let elapsed = context.date.timeIntervalSince1970.truncatingRemainder(dividingBy: Double(period))
+            let left = 1 - elapsed / Double(period)
+            let urgent = Double(period) - elapsed <= 5
+            GeometryReader { geometry in
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(Color.primary.opacity(0.08))
+                    Rectangle()
+                        .fill(urgent ? Color.orange : Color.accentColor)
+                        .frame(width: geometry.size.width * left)
+                }
+            }
+            .frame(height: 2)
+        }
+        .accessibilityHidden(true)
+    }
+}
+
 private struct AccountRow: View {
     let account: Account
     let now: Date
@@ -125,12 +158,10 @@ private struct AccountRow: View {
     let number: Int?
 
     var body: some View {
-        let remaining = TOTP.secondsRemaining(at: now, period: account.period)
-        let urgent = remaining <= 5
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(account.title.isEmpty ? "Unnamed" : account.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 13, weight: .medium))
                     .lineLimit(1)
                 if !account.subtitle.isEmpty {
                     Text(account.subtitle)
@@ -143,34 +174,35 @@ private struct AccountRow: View {
             ZStack(alignment: .trailing) {
                 Text(grouped(account.code(at: now)))
                     .font(.system(size: 20, weight: .medium, design: .monospaced))
-                    .foregroundStyle(urgent ? Color.red : Color.primary)
                     .opacity(copied ? 0 : 1)
-                Label("Copied", systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 15, weight: .semibold))
+                Label("Copied", systemImage: "checkmark")
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(Color.green)
                     .opacity(copied ? 1 : 0)
-                    .scaleEffect(copied ? 1 : 0.6)
             }
-            ZStack {
-                Circle().stroke(Color.secondary.opacity(0.25), lineWidth: 2.5)
+            if account.period != 30 {
+                // Codes off the shared 30-second beat keep their own small countdown.
+                let remaining = TOTP.secondsRemaining(at: now, period: account.period)
                 Circle()
                     .trim(from: 0, to: CGFloat(remaining) / CGFloat(account.period))
-                    .stroke(urgent ? Color.red : Color.accentColor, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                    .stroke(Color.secondary, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                     .rotationEffect(.degrees(-90))
+                    .frame(width: 12, height: 12)
             }
-            .frame(width: 16, height: 16)
-            Text(number.map { "⌘\($0)" } ?? "")
-                .font(.system(size: 10))
-                .foregroundStyle(.tertiary)
-                .frame(width: 22, alignment: .trailing)
+            Group {
+                if selected && !copied, let number {
+                    Keycaps(keys: ["⌘", "\(number)"])
+                }
+            }
+            .frame(width: 44, alignment: .trailing)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 12)
         .frame(height: PopoverView.rowHeight)
         .background(
-            RoundedRectangle(cornerRadius: 7)
-                .fill(copied ? Color.green.opacity(0.22) : selected ? Color.accentColor.opacity(0.18) : Color.clear)
+            RoundedRectangle(cornerRadius: 8)
+                .fill(copied ? Color.green.opacity(0.14) : selected ? Color.primary.opacity(0.1) : Color.clear)
         )
-        .animation(.spring(response: 0.25, dampingFraction: 0.6), value: copied)
+        .animation(.easeOut(duration: 0.15), value: copied)
     }
 
     /// "123456" → "123 456", "12345678" → "1234 5678".

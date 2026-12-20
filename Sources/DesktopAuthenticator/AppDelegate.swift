@@ -31,7 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             settings: { [unowned self] in showSettings() },
             quit: { NSApp.terminate(nil) }
         )
-        let host = NSHostingController(rootView: PopoverView(store: store, model: model, actions: actions))
+        let host = NSHostingController(rootView: PopoverView(store: store, model: model, preferences: preferences, actions: actions))
         host.sizingOptions = .preferredContentSize
         popover.contentViewController = host
         popover.behavior = .transient
