@@ -86,14 +86,20 @@ struct BackupSettingsSection: View {
 
     private func on(_ current: URL) -> some View {
         Group {
-            LabeledContent("Saving to") {
-                Button(BackupController.displayName(of: current)) {
+            LabeledContent {
+                Button {
                     NSWorkspace.shared.activateFileViewerSelecting([backup.fileURL ?? current])
+                } label: {
+                    Image(systemName: "folder")
                 }
-                .buttonStyle(.link)
-                .lineLimit(1)
-                .truncationMode(.middle)
                 .help("Show in Finder")
+                .accessibilityLabel("Show in Finder")
+            } label: {
+                Text("Saving to")
+                Text(BackupController.displayName(of: current))
+                    .lineLimit(2)
+                    .truncationMode(.middle)
+                    .help(current.path)
             }
             LabeledContent("Last backup") {
                 if let failure = backup.lastError {
@@ -104,13 +110,10 @@ struct BackupSettingsSection: View {
                     Text("Not yet").foregroundStyle(.secondary)
                 }
             }
+            note("Saved again after every change. To restore, use Add Account → Open File… and the backup password.")
             HStack(spacing: 8) {
-                Text("Saved again after every change. Restore it from Add Account → Restore Backup…")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer()
                 Button("Turn Off") { backup.turnOff() }
+                Spacer()
                 Button("Back Up Now", action: backUpNow)
             }
         }
