@@ -44,6 +44,10 @@ struct SettingsView: View {
             Toggle("Clear a copied code from the clipboard after 30 seconds", isOn: $preferences.clearsClipboard)
         }
         .formStyle(.grouped)
+        // A grouped Form scrolls and reports no height of its own, which left the window a bare
+        // title bar; without scrolling it sizes to its rows.
+        .scrollDisabled(true)
+        .fixedSize(horizontal: false, vertical: true)
         .frame(width: 440)
         .onDisappear(perform: stopRecording)
     }
