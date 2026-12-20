@@ -76,9 +76,10 @@ out. The window is hidden from screenshots and screen sharing.
 
 ## Backup
 
-Settings → **Encrypted backup**: pick a folder (the Google Drive folder of Drive for desktop is
-suggested when there is one), set a backup password, turn it on. Every change then rewrites
-`Desktop Authenticator.dabackup` there, and Drive carries it to the cloud. Without the password
+Backup is off until you set it up. Settings → Backup → **Set Up…**: choose a folder (one inside
+Google Drive, iCloud Drive or Dropbox keeps the copy in the cloud), set a backup password, turn it
+on. Every change then rewrites `Desktop Authenticator.dabackup` there, and your sync client
+carries it to the cloud. Without the password
 the file cannot be opened, so keep the password somewhere safe.
 
 Turning backup on over a folder that already has a backup merges its accounts in first, and an
