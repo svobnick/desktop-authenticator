@@ -8,9 +8,9 @@ Two-factor codes in the Mac menu bar. Press **⌥⌘A**, type a few letters of t
 
 - **Fast.** A global shortcut opens the list with the cursor in search; Return or ⌘1…⌘9 copies a
   code and hands the focus back.
-- **Brings your phone's accounts over in one scan.** Reads Google Authenticator's "Transfer
-  accounts" QR codes from the Mac's camera, the clipboard or an image file, and writes them back
-  for the phone.
+- **Moves accounts in and out.** Reads the export QR codes of Google Authenticator and the export
+  files of 2FAS, Aegis, Ente Auth and others, from the Mac's camera, the clipboard or a file. Shows
+  them back as QR codes any authenticator on a phone can scan.
 - **Locked when the Mac is.** Touch ID the first time after the screen locks; the codes are not in
   memory while it is locked.
 - **Backed up, encrypted.** An encrypted copy is saved to a folder of your choice, such as Google
@@ -58,21 +58,30 @@ managers are asked not to keep it.
 
 Open **Add Account…** (the **+** in the list):
 
-- **From Google Authenticator:** on the phone open ⋮ → Transfer accounts → Export accounts, then
-  **Scan with Camera** and hold the phone's QR code up to the Mac. A long list is split into
-  several codes: show them one after another. Google's cloud sync has no public API, so signing
-  in to Google to pull the keys is not possible; the export QR code carries the same keys.
+- **From another authenticator by QR code:** export from the phone app, then **Scan with Camera**
+  and hold its QR codes up to the Mac, one after another. In Google Authenticator: ⋮ → Transfer
+  accounts → Export accounts. Its cloud sync has no public API, so the export codes are the way
+  out.
+- **From another authenticator by file:** **Open File…** reads a list of `otpauth://` links (Ente
+  Auth, Aegis, andOTP and others write one), a 2FAS `.2fas` file or an Aegis JSON export. Export
+  them without a password, add them, then delete the file. Microsoft Authenticator and Authy
+  have no export; there the accounts have to be set up again on each site.
 - **From a site's setup QR code:** screenshot it to the clipboard (⌃⇧⌘4) and press **From
   Clipboard**, or save it and use **Open Image…**.
 - **By hand:** paste an `otpauth://` link, or the setup key with the service and account names.
-- **From a backup:** **Restore Backup…**, pick the file, type its password.
+- **From a backup:** **Open File…**, pick the `.dabackup` file, type its password.
 
 ## Move accounts to a phone
 
-⋯ → **Export to Google Authenticator…** asks for Touch ID and shows the accounts as transfer QR
-codes. On the phone: Google Authenticator → ⋮ → Transfer accounts → Import accounts → Scan QR
-code. Accounts Google Authenticator cannot hold (a 60-second period, 7 digits) are listed as left
-out. The window is hidden from screenshots and screen sharing.
+⋯ → **Export…** asks for Touch ID and shows the accounts as QR codes, in two ways:
+
+- **One by one:** a code per account, the same `otpauth://` link a site's setup code holds, so any
+  authenticator app adds it by scanning.
+- **All at once:** a few transfer codes for Google Authenticator (⋮ → Transfer accounts → Import
+  accounts → Scan QR code) and apps that read its format. Accounts it cannot hold (a 60-second
+  period, 7 digits) are named, to be moved one by one.
+
+The window is hidden from screenshots and screen sharing.
 
 ## Backup
 
