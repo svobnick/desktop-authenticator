@@ -148,7 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func showMenu() {
         let menu = NSMenu()
         menu.addItem(withTitle: "Add Account…", action: #selector(addAccountMenu), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Export to Google Authenticator…", action: #selector(exportMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Export…", action: #selector(exportMenu), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(settingsMenu), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Desktop Authenticator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -327,10 +327,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         closePopover(returnFocus: false)
         let reveal = { [unowned self] in
             store.unlock()
-            let export = GoogleMigration.export(store.accounts)
+            let accounts = store.accounts
             windows["export"]?.close()
-            showWindow(id: "export", title: "Export to Google Authenticator") { close in
-                ExportView(export: export, close: close)
+            showWindow(id: "export", title: "Export Accounts") { close in
+                ExportView(accounts: accounts, close: close)
             }
             // The codes are secrets: keep them out of screenshots and screen sharing.
             windows["export"]?.sharingType = .none
