@@ -12,6 +12,9 @@ Needs macOS 14 or later and Xcode (or its command line tools).
 scripts/build-app.sh --install   # builds, copies to ~/Applications and starts it
 ```
 
+With an Apple Development certificate on the Mac the build is signed with it; with several, name
+one in `SIGN_IDENTITY` or in a `.signing-identity` file in the repo root.
+
 Then open the shield in the menu bar → ⋯ → Settings… and turn on **Launch at login**.
 
 ## Use
@@ -42,6 +45,25 @@ Open **Add Account…** (the **+** in the list):
 - **By hand:** paste an `otpauth://` link, or the setup key with the service and account names.
 
 Only TOTP accounts are supported; HOTP accounts in an export are skipped and counted.
+
+## Backup
+
+Settings → Encrypted backup: pick a folder (the Google Drive folder of Drive for desktop is
+suggested when there is one), set a backup password, and turn it on. From then on every change
+rewrites `Desktop Authenticator.dabackup` there, encrypted with the password (PBKDF2-SHA256 with
+600,000 rounds, AES-256-GCM), and Drive carries it to the cloud. Without the password the file
+cannot be opened, so keep the password somewhere safe.
+
+To restore on another Mac: Add Account → Restore Backup…, pick the file, type the password.
+Turning backup on over a folder that already has a backup merges its accounts in first, so an
+existing backup is never written over by an empty list.
+
+## Move accounts to a phone
+
+⋯ → Export to Google Authenticator… asks for Touch ID and shows the accounts as transfer QR codes.
+On the phone: Google Authenticator → ⋮ → Transfer accounts → Import accounts → Scan QR code.
+Accounts whose codes change every 60 seconds, or that have 7 digits, cannot be held by Google
+Authenticator and are listed as left out. The window is hidden from screenshots and screen sharing.
 
 ## Where the secrets are
 
