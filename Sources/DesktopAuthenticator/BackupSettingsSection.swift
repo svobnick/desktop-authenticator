@@ -1,3 +1,4 @@
+import AuthenticatorCore
 import AppKit
 import SwiftUI
 
@@ -18,7 +19,9 @@ struct BackupSettingsSection: View {
     /// What still stands between the form and turning backup on.
     private var missing: String? {
         if folder == nil { return "Choose a folder" }
-        if password.count < 8 { return "Password: at least 8 characters" }
+        if password.count < Backup.minimumPasswordLength {
+            return "Password: at least \(Backup.minimumPasswordLength) characters"
+        }
         if password != repeated { return "The passwords differ" }
         return nil
     }
@@ -62,9 +65,9 @@ struct BackupSettingsSection: View {
             }
             note("Pick a folder inside Google Drive, iCloud Drive or Dropbox to keep the copy in the cloud.")
 
-            SecureField("Password", text: $password, prompt: Text("At least 8 characters"))
+            SecureField("Password", text: $password, prompt: Text("At least \(Backup.minimumPasswordLength) characters"))
             SecureField("Repeat password", text: $repeated, prompt: Text("The same again"))
-            note("The copy is encrypted with this password and cannot be opened without it. You will need it to restore, so keep it somewhere safe.")
+            note("The copy is encrypted with this password and cannot be opened without it. A few unrelated words make a strong one. You will need it to restore, so keep it somewhere safe.")
 
             HStack(spacing: 8) {
                 Text(error ?? missing ?? "")
