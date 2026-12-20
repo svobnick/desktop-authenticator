@@ -55,6 +55,7 @@ struct PopoverView: View {
                 .buttonStyle(.borderless)
                 .help("Add account")
             Menu {
+                Button("Export to Google Authenticator…", action: actions.export)
                 Button("Settings…", action: actions.settings)
                 Divider()
                 Button("Quit Desktop Authenticator", action: actions.quit)
@@ -123,6 +124,7 @@ struct PopoverActions {
     var rename: (Account) -> Void
     var delete: (Account) -> Void
     var add: () -> Void
+    var export: () -> Void
     var settings: () -> Void
     var quit: () -> Void
 }

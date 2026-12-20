@@ -32,6 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             rename: { [unowned self] in rename($0) },
             delete: { [unowned self] in delete($0) },
             add: { [unowned self] in showAddAccount() },
+            export: { [unowned self] in showExport() },
             settings: { [unowned self] in showSettings() },
             quit: { NSApp.terminate(nil) }
         )
@@ -124,6 +125,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         guard preferences.requiresTouchID else { return }
         if popover.isShown { closePopover(returnFocus: false) }
         windows["add"]?.close()
+        windows["export"]?.close()
         store.lock()
     }
 
@@ -146,6 +148,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func showMenu() {
         let menu = NSMenu()
         menu.addItem(withTitle: "Add Account…", action: #selector(addAccountMenu), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Export to Google Authenticator…", action: #selector(exportMenu), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Settings…", action: #selector(settingsMenu), keyEquivalent: ",").target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Desktop Authenticator", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -177,6 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     @objc private func addAccountMenu() { showAddAccount() }
     @objc private func settingsMenu() { showSettings() }
+    @objc private func exportMenu() { showExport() }
 
     // MARK: Popover
 
@@ -315,6 +319,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             showWindow(id: "add", title: "Add Account") { [unowned self] close in
                 AddAccountView(store: self.store, close: close)
             }
+        }
+    }
+
+    /// Every secret at once, so it always asks for Touch ID (or the password), unlocked or not.
+    private func showExport() {
+        closePopover(returnFocus: false)
+        let reveal = { [unowned self] in
+            store.unlock()
+            let export = GoogleMigration.export(store.accounts)
+            windows["export"]?.close()
+            showWindow(id: "export", title: "Export to Google Authenticator") { close in
+                ExportView(export: export, close: close)
+            }
+            // The codes are secrets: keep them out of screenshots and screen sharing.
+            windows["export"]?.sharingType = .none
+        }
+        let context = LAContext()
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return reveal() }
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "export your two-factor keys") { success, _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { if success { reveal() } } }
         }
     }
 
