@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     /// `--args --demo` shows made-up accounts and keeps the Keychain out of it.
     private let store = AccountStore(demo: CommandLine.arguments.contains("--demo"))
     private let preferences = Preferences()
+    private let backup = BackupController()
     private let model = PopoverModel()
     private let popover = NSPopover()
     private var statusItem: NSStatusItem!
@@ -45,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         registerShortcut()
         launchAtLoginOnFirstRun()
         observeLocking()
+        store.onSave = { [unowned self] accounts in backup.backUp(accounts) }
 
         // `open -a … --args --show` opens the popover at launch, for checking it without the shortcut.
         // `--add` opens the add-account window the same way.
@@ -318,7 +320,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func showSettings() {
         showWindow(id: "settings", title: "Desktop Authenticator Settings") { [unowned self] _ in
-            SettingsView(preferences: preferences) { [unowned self] shortcut in hotKey.register(shortcut) }
+            SettingsView(
+                preferences: preferences,
+                backup: backup,
+                apply: { [unowned self] shortcut in hotKey.register(shortcut) },
+                turnOnBackup: { [unowned self] folder, password, done in
+                    withUnlocked {
+                        do {
+                            if let earlier = try BackupController.existingAccounts(in: folder, password: password) {
+                                try self.store.add(earlier)
+                            }
+                            try self.backup.turnOn(folder: folder, password: password, accounts: self.store.accounts)
+                            done(nil)
+                        } catch {
+                            done(error.localizedDescription)
+                        }
+                    }
+                },
+                backUpNow: { [unowned self] in
+                    withUnlocked { self.backup.backUp(self.store.accounts) }
+                }
+            )
         }
     }
 

@@ -6,6 +6,7 @@ import Security
 struct KeychainStore {
     let service: String
     let account: String
+    var label = "Desktop Authenticator accounts"
 
     struct Failure: LocalizedError {
         let status: OSStatus
@@ -35,13 +36,18 @@ struct KeychainStore {
         return result as? Data
     }
 
+    func delete() throws {
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else { throw Failure(status: status) }
+    }
+
     func write(_ data: Data) throws {
         let update = [kSecValueData as String: data]
         var status = SecItemUpdate(query as CFDictionary, update as CFDictionary)
         if status == errSecItemNotFound {
             var item = query
             item[kSecValueData as String] = data
-            item[kSecAttrLabel as String] = "Desktop Authenticator accounts"
+            item[kSecAttrLabel as String] = label
             item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlocked
             status = SecItemAdd(item as CFDictionary, nil)
         }

@@ -17,6 +17,8 @@ final class AccountStore: ObservableObject {
     /// Whether the accounts are read into memory. They are read on first use, not at launch, and
     /// dropped again when the Mac locks, so Touch ID can stand in front of them.
     @Published private(set) var isUnlocked = false
+    /// Told about every saved change, so the backup can follow it.
+    var onSave: (([Account]) -> Void)?
 
     init(demo: Bool = false) {
         self.demo = demo
@@ -96,6 +98,7 @@ final class AccountStore: ObservableObject {
         }
         if !demo { try keychain.write(try JSONEncoder().encode(next)) }
         accounts = sorted(next)
+        if !demo { onSave?(next) }
     }
 
     private func sorted(_ list: [Account]) -> [Account] {

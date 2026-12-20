@@ -4,8 +4,11 @@ import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var preferences: Preferences
+    @ObservedObject var backup: BackupController
     /// Registers a shortcut and says whether the system let us have it.
     let apply: (Shortcut) -> Bool
+    let turnOnBackup: (URL, String, @escaping (String?) -> Void) -> Void
+    let backUpNow: () -> Void
 
     @State private var recording = false
     @State private var monitor: Any?
@@ -44,6 +47,8 @@ struct SettingsView: View {
             Toggle("Ask for Touch ID after the Mac locks", isOn: $preferences.requiresTouchID)
 
             Toggle("Clear a copied code from the clipboard after 30 seconds", isOn: $preferences.clearsClipboard)
+
+            BackupSettingsSection(backup: backup, turnOn: turnOnBackup, backUpNow: backUpNow)
         }
         .formStyle(.grouped)
         // A grouped Form scrolls and reports no height of its own, which left the window a bare
