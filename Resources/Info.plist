@@ -8,6 +8,8 @@
     <string>Desktop Authenticator</string>
     <key>CFBundleExecutable</key>
     <string>DesktopAuthenticator</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>com.svobnick.DesktopAuthenticator</string>
     <key>CFBundleInfoDictionaryVersion</key>
