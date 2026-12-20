@@ -101,9 +101,16 @@ empty list never overwrites a backup.
 - **Unlock.** The accounts are read from the Keychain on first use and dropped from memory when the
   screen locks, the Mac sleeps or the user switches. The next opening asks for Touch ID or the
   login password through LocalAuthentication (Settings can turn this off). Export always asks.
-- **Backup file.** JSON with the key-derivation parameters and the sealed accounts: PBKDF2-SHA256
-  with 600,000 rounds and a random 16-byte salt, then AES-256-GCM, which also detects any change to
-  the file. See `Sources/AuthenticatorCore/Backup.swift`.
+- **Backup file.** JSON with the key-derivation parameters and the sealed accounts. The key comes
+  from the password (Unicode NFC) through PBKDF2-HMAC-SHA256 with 600,000 rounds, OWASP's
+  recommendation, and a fresh random 16-byte salt on every write. The accounts are sealed with
+  AES-256-GCM under a fresh random nonce, with the header bound as associated data, so changing
+  any byte of the file makes it fail to open. A file asking for fewer than 100,000 or more than
+  10 million rounds is refused. See `Sources/AuthenticatorCore/Backup.swift`.
+- **Backup password.** At least 12 characters. The file may sit in a cloud folder where anyone who
+  gets it can guess offline, so the password is what protects it: use a few unrelated words.
+  PBKDF2 is not memory-hard; Argon2 would be, but macOS has no system implementation of it and
+  the app takes no third-party code.
 - **Network.** None. The app makes no network requests; cloud copies are made by your own sync
   client from the folder you choose.
 - **Not covered.** Anyone using your Mac while it is unlocked and after Touch ID can read the
