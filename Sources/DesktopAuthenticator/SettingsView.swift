@@ -16,16 +16,21 @@ struct SettingsView: View {
     var body: some View {
         Form {
             LabeledContent("Open with") {
-                HStack {
-                    Button(recording ? "Press keys…" : preferences.shortcut.display) { toggleRecording() }
-                        .frame(minWidth: 110)
-                    if preferences.shortcut != .standard && !recording {
-                        Button("Reset") { set(.standard) }
+                HStack(spacing: 8) {
+                    if recording {
+                        Text("Press keys…").foregroundStyle(.secondary)
+                        Button("Cancel", action: stopRecording)
+                    } else {
+                        Keycaps(keys: preferences.shortcut.keys)
+                        Button("Change", action: toggleRecording)
+                        if preferences.shortcut != .standard {
+                            Button("Reset") { set(.standard) }
+                        }
                     }
                 }
             }
             if shortcutTaken {
-                Text("Another app already uses this shortcut. Pick a different one.")
+                Text("Another app uses this shortcut, pick a different one")
                     .font(.callout).foregroundStyle(.red)
             }
 
